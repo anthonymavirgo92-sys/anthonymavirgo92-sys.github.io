@@ -86,8 +86,8 @@ textarea{min-height:80px;resize:vertical}
 
 /* Barra flotante */
 nav.tabs{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:10;background:rgba(10,30,39,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line-strong);border-radius:24px;box-shadow:0 12px 40px rgba(0,0,0,.45)}
-nav.tabs .wrap{display:grid;grid-template-columns:repeat(6,1fr);height:var(--nav-h);max-width:720px}
-nav.tabs button{background:none;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:.66rem;font-weight:700;color:var(--muted);position:relative}
+nav.tabs .wrap{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));height:var(--nav-h);max-width:760px}
+nav.tabs button{background:none;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:.6rem;font-weight:700;color:var(--muted);position:relative;min-width:0;white-space:nowrap}
 nav.tabs button .ic{font-size:1.28rem;line-height:1;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
 nav.tabs button[aria-current="page"]{color:var(--ink)}
 nav.tabs button[aria-current="page"] .ic{transform:translateY(-3px) scale(1.15);filter:drop-shadow(0 0 8px rgba(34,211,197,.7))}
@@ -326,6 +326,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:40}
   <section id="v-semana" class="stack view" hidden></section>
   <section id="v-bebidas" class="stack view" hidden></section>
   <section id="v-foto" class="stack view" hidden></section>
+  <section id="v-frutas" class="stack view" hidden></section>
   <section id="v-aprende" class="stack view" hidden></section>
   <section id="v-avance" class="stack view" hidden></section>
 </main>
@@ -336,6 +337,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:40}
     <button data-tab="semana"><span class="ic">🍽️</span>Semana</button>
     <button data-tab="bebidas"><span class="ic">🧊</span>Bebidas</button>
     <button data-tab="foto"><span class="ic">📷</span>Foto IA</button>
+    <button data-tab="frutas"><span class="ic">🍎</span>FRUTAS</button>
     <button data-tab="aprende"><span class="ic">📘</span>Aprende</button>
     <button data-tab="avance"><span class="ic">📈</span>Avance</button>
   </div>
@@ -712,7 +714,7 @@ function savePerfil(){ lsSet('np.perfil', S.perfil); }
 /* ============================================================
    NAVEGACIÓN
    ============================================================ */
-const TABS = ['hoy','semana','bebidas','foto','aprende','avance'];
+const TABS = ['hoy','semana','bebidas','foto','frutas','aprende','avance'];
 S.tab = 'hoy'; S.date = iso(new Date()); S.lam = dayIdx(S.date);
 function go(tab, keepScroll){
   S.tab = tab;
@@ -877,7 +879,7 @@ $('#v-hoy').addEventListener('click', e => {
   if (b.dataset.meal) return patchDay(date, d => { d.comidas = d.comidas||{}; const c = d.comidas[b.dataset.meal]||{}; c.estado = c.estado===b.dataset.v ? null : b.dataset.v; c.hora = new Date().toTimeString().slice(0,5); d.comidas[b.dataset.meal]=c; }, true);
   if (b.dataset.opt) return patchDay(date, d => { d.opc = d.opc||{}; d.opc[b.dataset.opt] = +b.dataset.i; }, true);
   if (b.dataset.agua){ patchDay(date, d => { const n=+b.dataset.agua; d.agua = d.agua===n ? n-1 : n; }, true); const g=$(`[data-agua="${b.dataset.agua}"]`); if (g) g.classList.add('pop'); return; }
-  if (b.dataset.frutas!=null) return patchDay(date, d => d.frutas = +b.dataset.frutas, true);
+  if (b.dataset.frutas!=null) return patchDay(date, d => { d.frutas = +b.dataset.frutas; d.frutasLista = (d.frutasLista||[]).slice(0, d.frutas); }, true);
   if (b.dataset.actMin!=null) return patchDay(date, d => d.actividad = +b.dataset.actMin, true);
   if (b.dataset.mast) return patchDay(date, d => d.mast = b.dataset.mast, true);
   if (b.dataset.hambre) return patchDay(date, d => d.hambre = b.dataset.hambre, true);
@@ -1266,6 +1268,107 @@ $('#v-foto').addEventListener('click', async e => {
 });
 
 /* ============================================================
+   FRUTAS — qué fruta y cuánto, pensando en la glucosa
+   s: verde (ideal) | amarillo (con medida) ; ig: índice glucémico aproximado
+   kcal, carbohidratos y fibra de la porción indicada (estimados de tablas)
+   ============================================================ */
+const FRUTAS = [
+  {id:'fresa', e:'🍓', n:'Fresas', p:'1½ taza (12 a 14 fresas)', g:200, kcal:64, c:15, f:4, ig:'Bajo (40)', s:'verde', tip:'La mejor fruta para tu glucosa: mucha fibra y muy poca azúcar.'},
+  {id:'manzana', e:'🍎', n:'Manzana', p:'1 mediana, con cáscara', g:180, kcal:94, c:25, f:4.4, ig:'Bajo (36)', s:'verde', tip:'Cómela con cáscara: ahí está la fibra que frena el azúcar.'},
+  {id:'pera', e:'🍐', n:'Pera', p:'1 mediana, con cáscara', g:180, kcal:103, c:27, f:5.5, ig:'Bajo (38)', s:'verde', tip:'De las frutas con más fibra. Ideal a media mañana.'},
+  {id:'naranja', e:'🍊', n:'Naranja', p:'1 grande, en gajos', g:200, kcal:94, c:23, f:4.8, ig:'Bajo (43)', s:'verde', tip:'En gajos sí, en jugo no: el jugo sube la glucosa mucho más rápido.'},
+  {id:'mandarina', e:'🍊', n:'Mandarina', p:'2 pequeñas', g:200, kcal:106, c:27, f:3.6, ig:'Bajo (47)', s:'verde', tip:'Práctica para llevar al trabajo.'},
+  {id:'toronja', e:'🍊', n:'Toronja', p:'½ toronja grande', g:200, kcal:84, c:21, f:3.2, ig:'Bajo (25)', s:'verde', tip:'Muy baja en azúcar. Ojo: si tomas pastillas (por ejemplo para el colesterol o la presión), consulta antes con tu médico.'},
+  {id:'durazno', e:'🍑', n:'Durazno o melocotón', p:'1 grande', g:200, kcal:78, c:19, f:3, ig:'Bajo (42)', s:'verde', tip:'Fresco, nunca en almíbar ni en lata.'},
+  {id:'kiwi', e:'🥝', n:'Kiwi', p:'2 medianos', g:150, kcal:92, c:22, f:4.5, ig:'Bajo (50)', s:'verde', tip:'Mucha vitamina C. Ayuda a la digestión.'},
+  {id:'ciruela', e:'🟣', n:'Ciruela fresca', p:'3 medianas', g:200, kcal:92, c:23, f:2.8, ig:'Bajo (35)', s:'verde', tip:'Fresca sí. La ciruela seca (guindón) está prohibida en tu plan.'},
+  {id:'arandano', e:'🫐', n:'Arándanos', p:'1 taza', g:150, kcal:86, c:22, f:3.6, ig:'Bajo (53)', s:'verde', tip:'Tu plan los usa en el desayuno del jueves y domingo (100 g).'},
+  {id:'mora', e:'🫐', n:'Moras o frambuesas', p:'1½ taza', g:200, kcal:104, c:24, f:13, ig:'Bajo (32)', s:'verde', tip:'Récord de fibra: 13 g por porción. Excelente con yogur.'},
+  {id:'guayaba', e:'🍈', n:'Guayaba', p:'2 medianas', g:200, kcal:136, c:28, f:10.8, ig:'Bajo (31)', s:'verde', tip:'Mucha fibra y vitamina C. Cómela con cáscara bien lavada.'},
+  {id:'granadilla', e:'🟠', n:'Granadilla', p:'2 unidades (la pulpa)', g:100, kcal:97, c:23, f:10, ig:'Bajo (30)', s:'verde', tip:'Las pepitas son fibra: no las botes.'},
+  {id:'maracuya', e:'💛', n:'Maracuyá', p:'Pulpa de 2 unidades', g:100, kcal:97, c:23, f:10, ig:'Bajo (30)', s:'verde', tip:'También sirve para aguas y sodas sin azúcar (mira Bebidas).'},
+  {id:'aguaymanto', e:'🟡', n:'Aguaymanto', p:'1 taza', g:140, kcal:74, c:16, f:2.5, ig:'Bajo', s:'verde', tip:'Fruta peruana, ácida y dulce a la vez. Buena como snack.'},
+  {id:'tuna', e:'🌵', n:'Tuna', p:'2 medianas', g:200, kcal:82, c:19, f:7, ig:'Bajo', s:'verde', tip:'Muy rica en fibra. Pélala bien para quitar las espinas.'},
+  {id:'pepino', e:'🍈', n:'Pepino dulce', p:'1 unidad grande', g:200, kcal:44, c:10, f:1, ig:'Bajo', s:'verde', tip:'Casi todo es agua: puedes comer una porción generosa.'},
+  {id:'cereza', e:'🍒', n:'Cerezas', p:'1 taza (unas 20)', g:150, kcal:95, c:24, f:3, ig:'Bajo (22)', s:'verde', tip:'De temporada. Frescas, nunca en almíbar.'},
+  {id:'papaya', e:'🧡', n:'Papaya', p:'1 taza picada', g:150, kcal:65, c:16, f:2.6, ig:'Medio (60)', s:'amarillo', tip:'Porción más chica que el resto (150 g). Mejor acompañada de yogur o almendras.'},
+  {id:'pina', e:'🍍', n:'Piña', p:'1 taza picada (o 2 rodajas delgadas)', g:165, kcal:82, c:22, f:2.3, ig:'Medio (59)', s:'amarillo', tip:'Respeta la taza. No la combines con otra fruta en la misma comida.'},
+  {id:'melon', e:'🍈', n:'Melón', p:'1 taza picada', g:170, kcal:61, c:14, f:1.5, ig:'Medio (65)', s:'amarillo', tip:'Sube rápido pero tiene poca azúcar total. Siempre con proteína.'},
+  {id:'sandia', e:'🍉', n:'Sandía', p:'1 taza picada', g:150, kcal:45, c:11, f:0.6, ig:'Alto (72) · carga baja', s:'amarillo', tip:'Índice alto pero poca azúcar por porción. Solo 1 taza y de día.'},
+  {id:'pitahaya', e:'🐉', n:'Pitahaya', p:'1 taza picada', g:150, kcal:90, c:20, f:4.5, ig:'Medio', s:'amarillo', tip:'Tiene buena fibra. Respeta la taza.'},
+  {id:'platano', e:'🍌', n:'Plátano', p:'Solo ½ unidad', g:60, kcal:53, c:14, f:1.6, ig:'Medio (51-62)', s:'amarillo', tip:'Nunca entero. Mejor si no está muy maduro (con puntitos negros sube más la glucosa).'}
+];
+const FRUTAS_NO = [
+  {e:'🥭', n:'Mango', r:'Mucha azúcar por porción y sube rápido la glucosa.'},
+  {e:'🍈', n:'Chirimoya', r:'Una de las frutas más dulces: casi el doble de azúcar que una manzana.'},
+  {e:'🟤', n:'Lúcuma', r:'Muy alta en carbohidratos y calorías.'},
+  {e:'🍇', n:'Uvas', r:'Azúcar concentrada en bocados pequeños: es fácil comer de más.'},
+  {e:'🍇', n:'Pasas', r:'Uva seca: el azúcar está concentrado.'},
+  {e:'🟣', n:'Higos', r:'Muy dulces, sobre todo secos.'},
+  {e:'🟣', n:'Guindones', r:'Ciruela seca: azúcar concentrada.'}
+];
+S.ffilt = 'todas';
+function renderFrutas(){
+  const today = iso(new Date()), d = getDay(today), n = d.frutas||0, lista = d.frutasLista||[];
+  const list = FRUTAS.filter(f => S.ffilt==='todas' || f.s===S.ffilt);
+  $('#v-frutas').innerHTML = `
+  <div class="hero-beb" style="border-color:rgba(61,220,151,.35);background:linear-gradient(160deg,rgba(61,220,151,.18),rgba(34,211,197,.08) 50%,rgba(16,40,50,.85))">
+    <div><div class="eyebrow" style="color:var(--ok)">Frutas</div><h1>Fruta sí, <span class="grad-text">con medida</span></h1><p class="muted" style="margin-top:6px">Tu plan pide <b style="color:var(--ink)">3 frutas al día</b>. Aquí tienes ${FRUTAS.length} frutas permitidas con su porción exacta, y las que no puedes comer por tu glucosa.</p></div>
+    <div class="streak num">
+      ${[1,2,3].map(i=>`<div style="${i<=n?'border-color:var(--ok);box-shadow:0 0 14px rgba(61,220,151,.35)':''}"><b>${i<=n?'✓':i}</b><span class="small muted">${i<=n?esc(lista[i-1]||'Fruta '+i):'Fruta '+i}</span></div>`).join('')}
+    </div>
+    <div class="row" style="position:relative;z-index:1"><span class="small muted" style="flex:1;min-width:180px">${n>=3?'¡Listo! Ya comiste tus 3 frutas de hoy.':`Te ${3-n===1?'falta 1 fruta':'faltan '+(3-n)+' frutas'} hoy. Toca <b>"La comí"</b> en una fruta para registrarla.`}</span>${n?`<button class="btn sm" data-fr-reset="1">Reiniciar hoy</button>`:''}</div>
+  </div>
+
+  <div class="card stack">
+    <h2>Cómo comerla para que no suba tu glucosa</h2>
+    <div class="weeks">
+      <div><b>🍽️ Entera y con cáscara</b><p class="small">La fibra de la cáscara frena el azúcar. Nunca en jugo, extracto ni licuada sola.</p></div>
+      <div><b>🥛 Con proteína o grasa buena</b><p class="small">Acompáñala con yogur descremado, 10 almendras o nueces, como en tu media mañana y media tarde.</p></div>
+      <div><b>☀️ De día</b><p class="small">Repártelas en desayuno, media mañana y media tarde. En la cena, mejor no.</p></div>
+      <div><b>⚖️ 1 porción a la vez</b><p class="small">No juntes 2 frutas en la misma comida. Prefiere las de la lista verde.</p></div>
+    </div>
+  </div>
+
+  <div class="chips scroll">
+    ${[['todas','Todas ('+FRUTAS.length+')'],['verde','🟢 Mejores para tu glucosa'],['amarillo','🟡 Con medida'],['no','🔴 No permitidas']].map(([k,l])=>`<button class="chip" data-ffilt="${k}" aria-pressed="${S.ffilt===k}">${l}</button>`).join('')}
+  </div>
+
+  ${S.ffilt!=='no' ? `<div class="bgrid">${list.map(f=>`<article class="bcard">
+    <div class="art ${f.s==='verde'?'cat-te':'cat-limon'}" style="height:100px"><span>${f.e}</span></div>
+    <div class="body">
+      <div class="meta"><span class="pill ${f.s==='verde'?'ok':'warn'}">${f.s==='verde'?'🟢 Ideal':'🟡 Con medida'}</span><span class="pill">IG ${esc(f.ig)}</span></div>
+      <h3>${esc(f.n)}</h3>
+      <div><span class="eyebrow">Tu porción</span><div style="font-family:var(--f-display);font-weight:700;font-size:1.05rem">${esc(f.p)}</div><span class="small muted num">≈ ${f.g} g</span></div>
+      <div class="meta num"><span class="pill water">${f.kcal} kcal</span><span class="pill">${f.c} g carbohidratos</span><span class="pill ok">${f.f} g fibra</span></div>
+      <p class="small muted">${esc(f.tip)}</p>
+      <div class="acts"><button class="btn sm primary" data-fr-comi="${f.id}">+ La comí</button>${lista.includes(f.n)?'<span class="pill ok">✓ Hoy</span>':''}</div>
+    </div>
+  </article>`).join('')}</div>` : ''}
+
+  ${S.ffilt==='todas'||S.ffilt==='no' ? `<div class="card stack" style="border-color:rgba(255,107,107,.35)">
+    <div class="meal-head"><h2>🔴 No puedes comer</h2><span class="pill bad">según tu clínica</span></div>
+    <div class="bgrid">${FRUTAS_NO.map(f=>`<div class="row" style="flex-wrap:nowrap;align-items:flex-start;padding:10px;border-radius:14px;background:var(--bad-soft)"><span style="font-size:1.8rem;filter:grayscale(.3)">${f.e}</span><div style="min-width:0"><b>${esc(f.n)}</b><p class="small muted">${esc(f.r)}</p></div></div>`).join('')}</div>
+    <p class="small muted">Evita también la fruta en almíbar o en lata, la fruta deshidratada, los jugos, extractos y néctares, aunque sean de frutas permitidas.</p>
+  </div>` : ''}
+  <p class="small muted">Porciones según tu plan (fruta 200 g), ajustadas a menos en las frutas más dulces. Calorías, carbohidratos e índice glucémico son aproximados.</p>`;
+}
+$('#v-frutas').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; buzz();
+  if (b.dataset.ffilt){ S.ffilt = b.dataset.ffilt; return renderFrutas(); }
+  if (b.dataset.frReset){ patchDay(iso(new Date()), d => { d.frutas = 0; d.frutasLista = []; }); return renderFrutas(); }
+  if (b.dataset.frComi){
+    const f = FRUTAS.find(x=>x.id===b.dataset.frComi);
+    const before = getDay(iso(new Date())).frutas||0;
+    patchDay(iso(new Date()), d => { d.frutas = (d.frutas||0)+1; d.frutasLista = [...(d.frutasLista||[]), f.n]; });
+    if (before+1===3){ toast('¡3 frutas de hoy completas! 🎉'); confetti(); }
+    else if (before+1>3) toast('Ya pasaste las 3 frutas de hoy. Mejor una bebida sin azúcar 💧');
+    else toast(`${f.e} ${f.n} registrada · ${before+1}/3`);
+    renderFrutas();
+  }
+});
+
+/* ============================================================
    APRENDE
    ============================================================ */
 function renderAprende(){
@@ -1519,7 +1622,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) naviga
 /* ============================================================
    ARRANQUE
    ============================================================ */
-const RENDER = {hoy:renderHoy, semana:renderSemana, bebidas:renderBebidas, foto:renderFoto, aprende:renderAprende, avance:renderAvance};
+const RENDER = {hoy:renderHoy, semana:renderSemana, bebidas:renderBebidas, foto:renderFoto, frutas:renderFrutas, aprende:renderAprende, avance:renderAvance};
 S.lastToday = iso(new Date());
 document.addEventListener('visibilitychange', () => { const t = iso(new Date()); if (!document.hidden && t!==S.lastToday){ S.lastToday = t; S.date = t; if (S.tab==='hoy') renderHoy(); } });
 (async function start(){
